@@ -5,6 +5,31 @@ import xml.etree.ElementTree as etree
 import os
 import re
 
+class BookInfo:
+    def __init__(self):
+        self.title = ""
+        self.author = ""
+        self.isbns = []
+
+    def hasFullPath( self ):
+        return self.title != "" and self.author != ""
+
+    def getAuthorDirectory( self ):
+        return "./output/" + self.author
+
+    def getFullDirectory( self ):
+        return self.getAuthorDirectory() + "/" + self.title
+
+    def createDirectories( self ):
+        authorDirectory = self.getAuthorDirectory()
+        if not os.path.isdir( authorDirectory ):
+            os.makedirs( authorDirectory )
+
+        fullDirectory = self.getFullDirectory()
+        if not os.path.isdir( fullDirectory ):
+            os.makedirs( fullDirectory )
+        
+
 def isOPFFile( file ):
     return file.endswith( ".opf" )
 
@@ -15,10 +40,8 @@ def processCreator( creator ):
 
 def processOPFDocument( document ):
     # Scan the elements. Make list of elements to remove, process metadata element.
+    bookInfo = BookInfo()
     items = []
-    title = ""
-    author = ""
-    isbns = []
     for child in document:
         if ( child.tag.endswith( "manifest" ) or child.tag.endswith( "spine" ) or child.tag.endswith( "guide" )):
             items.append( child.tag )
@@ -29,57 +52,34 @@ def processOPFDocument( document ):
                         for item2 in item:
                             if item2.tag.endswith( "Title" ): 
 #                                print( item2.text )
-                                title = item2.text
+                                bookInfo.title = item2.text
                             if item2.tag.endswith( "Creator" ): 
-                                author = processCreator( item2.attrib[ 'file-as' ] )
+                                bookInfo.author = processCreator( item2.attrib[ 'file-as' ] )
                             if item2.tag.endswith( "Identifier" ):
                                 if item2.attrib[ 'scheme' ] == "ISBN" or item2.attrib[ 'scheme' ] == "EISBN-Trade" or item2.attrib[ 'scheme' ] == "ISBN10-Trade" or item2.attrib[ 'scheme' ] == "ISBN13-Trade":
                                     if not item2.text is None:
                                         isbn = item2.text.replace( "-", "" )
                                         print( isbn )
-                                        isbns.append( isbn )
+                                        bookInfo.isbns.append( isbn )
                                     else:
                                         print( item2, item2.attrib )
-
-#                            if item2.text != None:
-#                                print( item2.tag, '"' + item2.text + '"' )
-#                            else:
-#                                print( item2.tag, '""' )
-
-#                print()
-#                print( '"' + author + '"', '"' + title + '"' )
-#                print()
-#                print( child.text )
-#                print()
 
 # Remove unwanted elements, not done in previous loop as it will skip an item after removing current item.
     for item in items:
         document.remove( document.find( item ))
 
-#                if author == "" or title == "":
-    authorDirectory = "./output/" + author
-    if not os.path.isdir( authorDirectory ):
-        os.makedirs( authorDirectory )
-    fullDirectory = authorDirectory + "/" + title
-    if not os.path.isdir( fullDirectory ):
-        os.makedirs( fullDirectory )
-    with open( fullDirectory + "/" + title + ".opf", "w" ) as file:
-#                    document.write( file, encoding='unicode');
-        file.write( etree.tostring( document, encoding='unicode' ))
+    bookInfo.createDirectories()
 
-#                for tag in doc.findall( "manifest" ):
-#                    print( "Removing from doc " + tag )
-#                    doc.remove( tag )
-#    print()
-#    print( etree.tostring( document, encoding='unicode' ))
-#    print()
-    return fullDirectory + "/" + title, isbns
+    return bookInfo
 
 def loadOPFFromString( content, file ):
     try:
+        # Fix known issues with older OPF files        
         content = content.replace( bytes([0xa0]), bytes([32])).replace( bytes([0xc2]), bytes([32])).replace( bytes([0xa9]), bytes([32]))
 
         opfString = content.decode()
+
+        # Fix known issues with older OPF files
         opfString = re.sub( '[^</]dc:Language>', '<dc:Language>', opfString )
         opfString = re.sub( ' [&] ', ' and ', opfString )
         opfString = re.sub( '<br>', ', ', opfString )
@@ -134,14 +134,14 @@ for file in glob.glob( "./working/H_*.zip" ):
 #    print( "Processing " + file + " - " + name )
     with zipfile.ZipFile( file = file, mode = "r" ) as zip_ref:
         for bookfile in filter( isOPFFile, zip_ref.namelist()):
-            resultPath, isbns = processOPF( bookfile, file )
-            if not resultPath is None:
+            bookInfo = processOPF( bookfile, file )
+            if bookInfo.hasFullPath():
 #                print( "OPF file " + bookfile + " - " + resultPath ) 
-                fileMap[ cleanupFilename( name )] = resultPath
-                print( "Adding mapping " + cleanupFilename( name ) + " to " + resultPath )
-                for isbn in isbns:
-                    print( "Adding mapping " + isbn + " to " + resultPath )
-                    fileMap[ isbn ] = resultPath
+                fileMap[ cleanupFilename( name )] = bookInfo.getFullDirectory()
+                print( "Adding mapping " + cleanupFilename( name ) + " to " + bookInfo.getFullDirectory())
+                for isbn in bookInfo.isbns:
+                    print( "Adding mapping " + isbn + " to " + bookInfo.getFullDirectory())
+                    fileMap[ isbn ] = bookInfo.getFullDirectory()
             else:
                 print( "OPF file " + bookfile + " - Missing" )
 #print( fileMap )
