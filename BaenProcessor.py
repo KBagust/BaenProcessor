@@ -18,7 +18,7 @@ def processOPFDocument( document ):
     items = []
     title = ""
     author = ""
-    isbn = ""
+    isbns = []
     for child in document:
         if ( child.tag.endswith( "manifest" ) or child.tag.endswith( "spine" ) or child.tag.endswith( "guide" )):
             items.append( child.tag )
@@ -33,19 +33,13 @@ def processOPFDocument( document ):
                             if item2.tag.endswith( "Creator" ): 
                                 author = processCreator( item2.attrib[ 'file-as' ] )
                             if item2.tag.endswith( "Identifier" ):
-                                if item2.attrib[ 'scheme' ] == "ISBN":
+                                if item2.attrib[ 'scheme' ] == "ISBN" or item2.attrib[ 'scheme' ] == "EISBN-Trade" or item2.attrib[ 'scheme' ] == "ISBN10-Trade" or item2.attrib[ 'scheme' ] == "ISBN13-Trade":
                                     if not item2.text is None:
-                                        print( item2.text.replace( "-", "" ))
                                         isbn = item2.text.replace( "-", "" )
+                                        print( isbn )
+                                        isbns.append( isbn )
                                     else:
                                         print( item2, item2.attrib )
-                                if item2.attrib[ 'scheme' ] == "EISBN-Trade":
-                                    if not item2.text is None:
-                                        print( item2.text.replace( "-", "" ))
-                                        isbn = item2.text.replace( "-", "" )
-                                    else:
-                                        print( item2, item2.attrib )
-
 
 #                            if item2.text != None:
 #                                print( item2.tag, '"' + item2.text + '"' )
@@ -79,7 +73,7 @@ def processOPFDocument( document ):
 #    print()
 #    print( etree.tostring( document, encoding='unicode' ))
 #    print()
-    return fullDirectory + "/" + title, isbn
+    return fullDirectory + "/" + title, isbns
 
 def loadOPFFromString( content, file ):
     try:
@@ -140,12 +134,12 @@ for file in glob.glob( "./working/H_*.zip" ):
 #    print( "Processing " + file + " - " + name )
     with zipfile.ZipFile( file = file, mode = "r" ) as zip_ref:
         for bookfile in filter( isOPFFile, zip_ref.namelist()):
-            resultPath, isbn = processOPF( bookfile, file )
+            resultPath, isbns = processOPF( bookfile, file )
             if not resultPath is None:
 #                print( "OPF file " + bookfile + " - " + resultPath ) 
                 fileMap[ cleanupFilename( name )] = resultPath
                 print( "Adding mapping " + cleanupFilename( name ) + " to " + resultPath )
-                if not isbn == "":
+                for isbn in isbns:
                     print( "Adding mapping " + isbn + " to " + resultPath )
                     fileMap[ isbn ] = resultPath
             else:
