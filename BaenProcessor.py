@@ -14,6 +14,9 @@ class BookInfo:
     def hasFullPath( self ):
         return self.title != "" and self.author != ""
 
+    def hasIsbn( self ):
+        return self.isbns
+
     def getAuthorDirectory( self ):
         return "./output/" + self.author
 
@@ -32,6 +35,9 @@ class BookInfo:
 
 def isOPFFile( file ):
     return file.endswith( ".opf" )
+
+def isTOC( file ):
+    return file.endswith( "_toc.htm" )
 
 def processCreator( creator ):
     authorList = creator.replace( " and ", ", " ).replace( " & ", ", " ).split( ", ")
@@ -135,6 +141,7 @@ for file in glob.glob( "./working/H_*.zip" ):
     with zipfile.ZipFile( file = file, mode = "r" ) as zip_ref:
         for bookfile in filter( isOPFFile, zip_ref.namelist()):
             bookInfo = processOPF( bookfile, file )
+
             if bookInfo.hasFullPath():
 #                print( "OPF file " + bookfile + " - " + resultPath ) 
                 fileMap[ cleanupFilename( name )] = bookInfo.getFullDirectory()
@@ -145,6 +152,11 @@ for file in glob.glob( "./working/H_*.zip" ):
             else:
                 print( "OPF file " + bookfile + " - Missing" )
 #print( fileMap )
+
+        if not bookInfo.hasIsbn():
+            for bookfile in filter( isTOC, zip_ref.namelist()):
+                print( "ISBN from file", bookfile.removesuffix( "_toc.htm" ))
+
 
 for key in fileMap:
     print( "'" + key + "': ''" + fileMap[ key ] + "'" )
