@@ -6,16 +6,23 @@ import os
 import re
 
 class BookInfo:
-    def __init__(self):
+    def __init__( self, name ):
         self.title = ""
         self.author = ""
         self.isbns = []
+        self.name = cleanupFilename( name )
+
+#    def setName( self, name ):
+#        self.name = cleanupFilename( name )
 
     def hasFullPath( self ):
         return self.title != "" and self.author != ""
 
     def hasIsbn( self ):
         return self.isbns
+
+    def getName( self ):
+        return self.name
 
     def getAuthorDirectory( self ):
         return "./output/" + self.author
@@ -44,9 +51,9 @@ def processCreator( creator ):
     nameList = authorList[ : 2 ]
     return ", ".join( nameList )
 
-def processOPFDocument( document ):
+def processOPFDocument( document, name ):
     # Scan the elements. Make list of elements to remove, process metadata element.
-    bookInfo = BookInfo()
+    bookInfo = BookInfo( name )
     items = []
     for child in document:
         if ( child.tag.endswith( "manifest" ) or child.tag.endswith( "spine" ) or child.tag.endswith( "guide" )):
@@ -107,14 +114,14 @@ def loadOPFFromString( content, file ):
         print( content[ 1141: 1161 ] )
         exit()
 
-def processOPF( bookfile, file ):
+def processOPF( bookfile, file, name ):
     content = zip_ref.read( bookfile )
     doc = loadOPFFromString( content, file )
     if not doc is None:
-        return processOPFDocument( doc )
+        return processOPFDocument( doc, name )
 
 
-fileMap = {}
+books = []
 
 def cleanupFilename( filename ):
     return filename .replace( "-", "_" ).replace( "'", "" ).replace( ".", "" ).replace( "&", "and" ).lower()
@@ -140,22 +147,26 @@ for file in glob.glob( "./working/H_*.zip" ):
 #    print( "Processing " + file + " - " + name )
     with zipfile.ZipFile( file = file, mode = "r" ) as zip_ref:
         for bookfile in filter( isOPFFile, zip_ref.namelist()):
-            bookInfo = processOPF( bookfile, file )
-
-            if bookInfo.hasFullPath():
-#                print( "OPF file " + bookfile + " - " + resultPath ) 
-                fileMap[ cleanupFilename( name )] = bookInfo
-                print( "Adding mapping " + cleanupFilename( name ) + " to " + bookInfo.getFullDirectory())
-                for isbn in bookInfo.isbns:
-                    print( "Adding mapping " + isbn + " to " + bookInfo.getFullDirectory())
-                    fileMap[ isbn ] = bookInfo
-            else:
-                print( "OPF file " + bookfile + " - Missing" )
-#print( fileMap )
+            bookInfo = processOPF( bookfile, file, name )
+            books.append( bookInfo )
 
         if not bookInfo.hasIsbn():
             for bookfile in filter( isTOC, zip_ref.namelist()):
                 print( "ISBN from file", bookfile.removesuffix( "_toc.htm" ))
+
+# Produce map from list of books
+fileMap = {}
+for bookInfo in books:
+    if bookInfo.hasFullPath():
+#                print( "OPF file " + bookfile + " - " + resultPath ) 
+        fileMap[ bookInfo.name ] = bookInfo
+        print( "Adding mapping " + bookInfo.name + " to " + bookInfo.getFullDirectory())
+        for isbn in bookInfo.isbns:
+            print( "Adding mapping " + isbn + " to " + bookInfo.getFullDirectory())
+            fileMap[ isbn ] = bookInfo
+    else:
+        print( "OPF file " + bookfile + " - Missing" )
+#print( fileMap )
 
 
 for key in fileMap:
