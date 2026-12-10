@@ -144,11 +144,11 @@ for file in glob.glob( "./working/H_*.zip" ):
 
             if bookInfo.hasFullPath():
 #                print( "OPF file " + bookfile + " - " + resultPath ) 
-                fileMap[ cleanupFilename( name )] = bookInfo.getFullDirectory()
+                fileMap[ cleanupFilename( name )] = bookInfo
                 print( "Adding mapping " + cleanupFilename( name ) + " to " + bookInfo.getFullDirectory())
                 for isbn in bookInfo.isbns:
                     print( "Adding mapping " + isbn + " to " + bookInfo.getFullDirectory())
-                    fileMap[ isbn ] = bookInfo.getFullDirectory()
+                    fileMap[ isbn ] = bookInfo
             else:
                 print( "OPF file " + bookfile + " - Missing" )
 #print( fileMap )
@@ -159,7 +159,7 @@ for file in glob.glob( "./working/H_*.zip" ):
 
 
 for key in fileMap:
-    print( "'" + key + "': ''" + fileMap[ key ] + "'" )
+    print( "'" + key + "': ''" + fileMap[ key ].getFullDirectory() + "'" )
 
 
 for file in os.listdir( "./working/" ):
@@ -170,7 +170,7 @@ for file in os.listdir( "./working/" ):
         case ".zip":
             strippedFilename = cleanupFilename( filename.removeprefix( "H_" ))
             if strippedFilename in fileMap:
-                destination = fileMap[ strippedFilename ] + " (HTML)" + file_extension
+                destination = fileMap[ strippedFilename ].getFullDirectory() + " (HTML)" + file_extension
 #                print( "Moving " + source + " to " + destination )
             else:
                 print( "Skipping", file, filename, file_extension, strippedFilename )
@@ -179,7 +179,7 @@ for file in os.listdir( "./working/" ):
         case _:
             lc_filename = cleanupFilename( filename )
             if lc_filename in fileMap:
-                destination = fileMap[ lc_filename ] + file_extension
+                destination = fileMap[ lc_filename ].getFullDirectory() + file_extension
 #                print( "Moving " + source + " to " + destination )
 #            else:
 #                print( "Skipping", file, filename, file_extension, lc_filename )
